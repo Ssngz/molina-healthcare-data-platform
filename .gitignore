@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Never upload passwords, keys, or local dbt configs
+.env
+*.pem
+*.p8
+profiles.yml
