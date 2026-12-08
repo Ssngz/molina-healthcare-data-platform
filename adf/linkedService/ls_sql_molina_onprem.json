@@ -1,0 +1,27 @@
+{
+	"name": "ls_sql_molina_onprem",
+	"properties": {
+		"annotations": [],
+		"type": "SqlServer",
+		"typeProperties": {
+			"server": "Sankhasubhra",
+			"database": "MolinaEHR",
+			"encrypt": "optional",
+			"trustServerCertificate": true,
+			"authenticationType": "SQL",
+			"userName": "adf_svc_user",
+			"password": {
+				"type": "AzureKeyVaultSecret",
+				"store": {
+					"referenceName": "ls_kv_molina_dev",
+					"type": "LinkedServiceReference"
+				},
+				"secretName": "sql-molina-ehr-password"
+			}
+		},
+		"connectVia": {
+			"referenceName": "shir-molina-onprem",
+			"type": "IntegrationRuntimeReference"
+		}
+	}
+}
