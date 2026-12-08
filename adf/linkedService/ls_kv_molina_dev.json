@@ -1,0 +1,10 @@
+{
+	"name": "ls_kv_molina_dev",
+	"properties": {
+		"annotations": [],
+		"type": "AzureKeyVault",
+		"typeProperties": {
+			"baseUrl": "https://kv-molina-ehr-dev.vault.azure.net/"
+		}
+	}
+}
