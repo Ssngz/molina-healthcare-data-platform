@@ -1,0 +1,58 @@
+{
+	"name": "pl_master_metadata_ehr_ingestion",
+	"properties": {
+		"activities": [
+			{
+				"name": "lkp_get_active_tables",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "SqlServerSource",
+						"sqlReaderQuery": "SELECT\n    source_schema,\n    source_table,\n    watermark_column,\n    CONVERT(VARCHAR(23), last_watermark_value, 121) AS last_watermark_value,\n    target_container,\n    target_folder\nFROM meta.adf_pipeline_control\nWHERE is_active = 1;",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "ds_sql_ehr_generic",
+						"type": "DatasetReference",
+						"parameters": {
+							"p_schema_name": "meta",
+							"p_table_name": "adf_pipeline_control"
+						}
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "ForEach1",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "lkp_get_active_tables",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lkp_get_active_tables').output.value",
+						"type": "Expression"
+					},
+					"batchCount": 4
+				}
+			}
+		],
+		"annotations": []
+	}
+}
