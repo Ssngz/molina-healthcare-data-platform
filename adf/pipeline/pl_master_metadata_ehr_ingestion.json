@@ -33,7 +33,7 @@
 				}
 			},
 			{
-				"name": "ForEach1",
+				"name": "fe_iterate_tables",
 				"type": "ForEach",
 				"dependsOn": [
 					{
@@ -49,7 +49,105 @@
 						"value": "@activity('lkp_get_active_tables').output.value",
 						"type": "Expression"
 					},
-					"batchCount": 4
+					"batchCount": 4,
+					"activities": [
+						{
+							"name": "lkp_max_watermark",
+							"type": "Lookup",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "SqlServerSource",
+									"sqlReaderQuery": "@concat('SELECT CONVERT(VARCHAR(23), MAX(', item().watermark_column, '), 121) AS current_max FROM ', item().source_schema, '.', item().source_table)",
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"dataset": {
+									"referenceName": "ds_sql_ehr_generic",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_schema_name": "@item().source_schema",
+										"p_table_name": "@item().source_table"
+									}
+								}
+							}
+						},
+						{
+							"name": "copy_ehr_to_adls",
+							"type": "Copy",
+							"dependsOn": [
+								{
+									"activity": "lkp_max_watermark",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "SqlServerSource",
+									"sqlReaderQuery": "@concat('SELECT * FROM ', item().source_schema, '.', item().source_table, ' WHERE ', item().watermark_column, ' > ''', item().last_watermark_value, ''' AND ', item().watermark_column, ' <= ''', activity('lkp_max_watermark').output.firstRow.current_max, '''')",
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"sink": {
+									"type": "ParquetSink",
+									"storeSettings": {
+										"type": "AzureBlobFSWriteSettings"
+									},
+									"formatSettings": {
+										"type": "ParquetWriteSettings"
+									}
+								},
+								"enableStaging": false,
+								"translator": {
+									"type": "TabularTranslator",
+									"typeConversion": true,
+									"typeConversionSettings": {
+										"allowDataTruncation": true,
+										"treatBooleanAsNumber": false
+									}
+								}
+							},
+							"inputs": [
+								{
+									"referenceName": "ds_sql_ehr_generic",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_schema_name": "@item().source_schema",
+										"p_table_name": "@item().source_table"
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "ds_adls_raw_parquet",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_container": "@item().target_container",
+										"p_folder_path": "@concat(item().target_folder, '/', formatDateTime(utcnow(), 'yyyy/MM/dd'))",
+										"p_file_name": "@concat(item().source_table, '_', formatDateTime(utcnow(), 'yyyyMMdd_HHmmss'), '.parquet')"
+									}
+								}
+							]
+						}
+					]
 				}
 			}
 		],
