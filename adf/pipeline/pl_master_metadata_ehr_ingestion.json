@@ -183,6 +183,108 @@
 								"referenceName": "ls_sql_molina_onprem",
 								"type": "LinkedServiceReference"
 							}
+						},
+						{
+							"name": "sp_log_success",
+							"type": "SqlServerStoredProcedure",
+							"dependsOn": [
+								{
+									"activity": "sp_update_watermark",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"storedProcedureName": "[meta].[usp_log_pipeline_audit]",
+								"storedProcedureParameters": {
+									"pipeline_name": {
+										"value": "@pipeline().Pipeline",
+										"type": "String"
+									},
+									"pipeline_run_id": {
+										"value": "@pipeline().RunId",
+										"type": "String"
+									},
+									"rows_copied": {
+										"value": "@activity('copy_ehr_to_adls').output.rowsCopied",
+										"type": "Int32"
+									},
+									"source_table": {
+										"value": "@item().source_table",
+										"type": "String"
+									},
+									"status": {
+										"value": "Succeeded",
+										"type": "String"
+									}
+								}
+							},
+							"linkedServiceName": {
+								"referenceName": "ls_sql_molina_onprem",
+								"type": "LinkedServiceReference"
+							}
+						},
+						{
+							"name": "sp_log_failure",
+							"type": "SqlServerStoredProcedure",
+							"dependsOn": [
+								{
+									"activity": "sp_update_watermark",
+									"dependencyConditions": [
+										"Failed"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"storedProcedureName": "[meta].[usp_log_pipeline_audit]",
+								"storedProcedureParameters": {
+									"error_message": {
+										"value": "@activity('copy_ehr_to_adls').error.message",
+										"type": "String"
+									},
+									"pipeline_name": {
+										"value": "@pipeline().Pipeline",
+										"type": "String"
+									},
+									"pipeline_run_id": {
+										"value": "@pipeline().RunId",
+										"type": "String"
+									},
+									"rows_copied": {
+										"value": "0",
+										"type": "Int32"
+									},
+									"source_table": {
+										"value": "@item().source_table",
+										"type": "String"
+									},
+									"status": {
+										"value": "Failed",
+										"type": "String"
+									}
+								}
+							},
+							"linkedServiceName": {
+								"referenceName": "ls_sql_molina_onprem",
+								"type": "LinkedServiceReference"
+							}
 						}
 					]
 				}
