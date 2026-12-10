@@ -17,7 +17,7 @@
 				"typeProperties": {
 					"source": {
 						"type": "SqlServerSource",
-						"sqlReaderQuery": "SELECT\n    source_schema,\n    source_table,\n    watermark_column,\n    CONVERT(VARCHAR(23), last_watermark_value, 121) AS last_watermark_value,\n    target_container,\n    target_folder\nFROM meta.adf_pipeline_control\nWHERE is_active = 1;",
+						"sqlReaderQuery": "SELECT\n    source_schema,\n    source_table,\n    watermark_column,\n    CONVERT(VARCHAR(27), last_watermark_value, 121) AS last_watermark_value,\n    target_container,\n    target_folder\nFROM meta.adf_pipeline_control\nWHERE is_active = 1;",
 						"queryTimeout": "02:00:00",
 						"partitionOption": "None"
 					},
@@ -66,7 +66,10 @@
 							"typeProperties": {
 								"source": {
 									"type": "SqlServerSource",
-									"sqlReaderQuery": "@concat('SELECT CONVERT(VARCHAR(23), MAX(', item().watermark_column, '), 121) AS current_max FROM ', item().source_schema, '.', item().source_table)",
+									"sqlReaderQuery": {
+										"value": "@concat('SELECT CONVERT(VARCHAR(27), MAX(', item().watermark_column, '), 121) AS current_max FROM ', item().source_schema, '.', item().source_table)",
+										"type": "Expression"
+									},
 									"queryTimeout": "02:00:00",
 									"partitionOption": "None"
 								},
