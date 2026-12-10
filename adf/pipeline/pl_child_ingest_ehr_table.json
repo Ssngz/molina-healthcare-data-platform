@@ -18,7 +18,7 @@
 					"source": {
 						"type": "SqlServerSource",
 						"sqlReaderQuery": {
-							"value": "@concat('SELECT CONVERT(VARCHAR(27), MAX(', item().watermark_column, '), 121) AS current_max FROM ', item().source_schema, '.', item().source_table)",
+							"value": "@concat('SELECT ISNULL(CONVERT(VARCHAR(27), MAX(', pipeline().parameters.p_watermark_column, '), 121), ''1900-01-01 00:00:00.0000000'') AS current_max FROM ', pipeline().parameters.p_source_schema, '.', pipeline().parameters.p_source_table)",
 							"type": "Expression"
 						},
 						"queryTimeout": "02:00:00",
@@ -28,8 +28,14 @@
 						"referenceName": "ds_sql_ehr_generic",
 						"type": "DatasetReference",
 						"parameters": {
-							"p_schema_name": "@item().source_schema",
-							"p_table_name": "@item().source_table"
+							"p_schema_name": {
+								"value": "@pipeline().parameters.p_source_schema",
+								"type": "Expression"
+							},
+							"p_table_name": {
+								"value": "@pipeline().parameters.p_source_table",
+								"type": "Expression"
+							}
 						}
 					}
 				}
@@ -68,7 +74,10 @@
 							"typeProperties": {
 								"source": {
 									"type": "SqlServerSource",
-									"sqlReaderQuery": "@concat('SELECT * FROM ', item().source_schema, '.', item().source_table, ' WHERE ', item().watermark_column, ' > ''', item().last_watermark_value, ''' AND ', item().watermark_column, ' <= ''', activity('lkp_max_watermark').output.firstRow.current_max, '''')",
+									"sqlReaderQuery": {
+										"value": "@concat('SELECT * FROM ', pipeline().parameters.p_source_schema, '.', pipeline().parameters.p_source_table, ' WHERE ', pipeline().parameters.p_watermark_column, ' > ''', pipeline().parameters.p_last_watermark_value, ''' AND ', pipeline().parameters.p_watermark_column, ' <= ''', activity('lkp_max_watermark').output.firstRow.current_max, '''')",
+										"type": "Expression"
+									},
 									"queryTimeout": "02:00:00",
 									"partitionOption": "None"
 								},
@@ -96,8 +105,14 @@
 									"referenceName": "ds_sql_ehr_generic",
 									"type": "DatasetReference",
 									"parameters": {
-										"p_schema_name": "@item().source_schema",
-										"p_table_name": "@item().source_table"
+										"p_schema_name": {
+											"value": "@pipeline().parameters.p_source_schema",
+											"type": "Expression"
+										},
+										"p_table_name": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										}
 									}
 								}
 							],
@@ -106,9 +121,18 @@
 									"referenceName": "ds_adls_raw_parquet",
 									"type": "DatasetReference",
 									"parameters": {
-										"p_container": "@item().target_container",
-										"p_folder_path": "@concat(item().target_folder, '/', formatDateTime(utcnow(), 'yyyy/MM/dd'))",
-										"p_file_name": "@concat(item().source_table, '_', formatDateTime(utcnow(), 'yyyyMMdd_HHmmss'), '.parquet')"
+										"p_container": {
+											"value": "@pipeline().parameters.p_target_container",
+											"type": "Expression"
+										},
+										"p_folder_path": {
+											"value": "@concat(pipeline().parameters.p_target_folder, '/', formatDateTime(utcnow(), 'yyyy/MM/dd'))",
+											"type": "Expression"
+										},
+										"p_file_name": {
+											"value": "@concat(pipeline().parameters.p_source_table, '_', formatDateTime(utcnow(), 'yyyyMMdd_HHmmss'), '.parquet')",
+											"type": "Expression"
+										}
 									}
 								}
 							]
@@ -140,7 +164,10 @@
 										"type": "String"
 									},
 									"source_table": {
-										"value": "@item().source_table",
+										"value": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										},
 										"type": "String"
 									}
 								}
@@ -177,7 +204,10 @@
 										"type": "String"
 									},
 									"pipeline_run_id": {
-										"value": "@pipeline().RunId",
+										"value": {
+											"value": "@pipeline().parameters.p_parent_run_id",
+											"type": "Expression"
+										},
 										"type": "String"
 									},
 									"rows_copied": {
@@ -185,7 +215,10 @@
 										"type": "Int32"
 									},
 									"source_table": {
-										"value": "@item().source_table",
+										"value": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										},
 										"type": "String"
 									},
 									"status": {
@@ -230,7 +263,10 @@
 										"type": "String"
 									},
 									"pipeline_run_id": {
-										"value": "@pipeline().RunId",
+										"value": {
+											"value": "@pipeline().parameters.p_parent_run_id",
+											"type": "Expression"
+										},
 										"type": "String"
 									},
 									"rows_copied": {
@@ -238,7 +274,10 @@
 										"type": "Int32"
 									},
 									"source_table": {
-										"value": "@item().source_table",
+										"value": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										},
 										"type": "String"
 									},
 									"status": {
