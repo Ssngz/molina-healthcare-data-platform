@@ -238,7 +238,7 @@
 							"type": "SqlServerStoredProcedure",
 							"dependsOn": [
 								{
-									"activity": "sp_update_watermark",
+									"activity": "copy_ehr_to_adls",
 									"dependencyConditions": [
 										"Failed"
 									]
