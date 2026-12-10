@@ -174,7 +174,7 @@
 								"storedProcedureParameters": {
 									"new_watermark": {
 										"value": "@activity('lkp_max_watermark').output.firstRow.current_max",
-										"type": "DateTime"
+										"type": "String"
 									},
 									"source_table": {
 										"value": "@item().source_table",
