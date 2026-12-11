@@ -2,7 +2,7 @@
 	"name": "trg_daily_ehr_ingestion",
 	"properties": {
 		"annotations": [],
-		"runtimeState": "Started",
+		"runtimeState": "Stopped",
 		"pipelines": [
 			{
 				"pipelineReference": {
