@@ -1,0 +1,30 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "adf-molina-ehr-dev"
+		},
+		"ls_adls_molina_dev_properties_typeProperties_url": {
+			"value": "https://stmolinaehrdev01.dfs.core.windows.net/"
+		},
+		"ls_kv_molina_dev_properties_typeProperties_baseUrl": {
+			"value": "https://kv-molina-ehr-dev.vault.azure.net/"
+		},
+		"ls_sql_molina_onprem_properties_typeProperties_server": {
+			"value": "Sankhasubhra"
+		},
+		"ls_sql_molina_onprem_properties_typeProperties_database": {
+			"value": "MolinaEHR"
+		},
+		"ls_sql_molina_onprem_properties_typeProperties_userName": {
+			"value": "adf_svc_user"
+		},
+		"containerUri": {
+			"value": ""
+		},
+		"containerSasToken": {
+			"value": ""
+		}
+	}
+}
