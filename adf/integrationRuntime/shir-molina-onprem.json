@@ -1,0 +1,6 @@
+{
+	"name": "shir-molina-onprem",
+	"properties": {
+		"type": "SelfHosted"
+	}
+}

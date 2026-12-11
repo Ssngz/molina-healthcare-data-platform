@@ -1,0 +1,90 @@
+{
+	"name": "pl_master_metadata_ehr_ingestion",
+	"properties": {
+		"activities": [
+			{
+				"name": "lkp_get_active_tables",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.01:00:00",
+					"retry": 2,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "SqlServerSource",
+						"sqlReaderQuery": {
+							"value": "SELECT source_schema, source_table, watermark_column,\n       CONVERT(VARCHAR(27), last_watermark_value, 121) AS last_watermark_value,\n       target_container, target_folder\nFROM meta.adf_pipeline_control\nWHERE is_active = 1",
+							"type": "Expression"
+						},
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "ds_sql_ehr_generic",
+						"type": "DatasetReference",
+						"parameters": {
+							"p_schema_name": "meta",
+							"p_table_name": "adf_pipeline_control"
+						}
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "fe_iterate_tables",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "lkp_get_active_tables",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lkp_get_active_tables').output.value",
+						"type": "Expression"
+					},
+					"isSequential": false,
+					"batchCount": 4,
+					"activities": [
+						{
+							"name": "exec_ingest_single_table",
+							"type": "ExecutePipeline",
+							"dependsOn": [],
+							"policy": {
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"pipeline": {
+									"referenceName": "pl_child_ingest_ehr_table",
+									"type": "PipelineReference"
+								},
+								"waitOnCompletion": true,
+								"parameters": {
+									"p_parent_run_id": "@pipeline().RunId",
+									"p_source_schema": "@item().source_schema",
+									"p_source_table": "@item().source_table",
+									"p_watermark_column": "@item().watermark_column",
+									"p_last_watermark_value": "@item().last_watermark_value",
+									"p_target_container": "@item().target_container",
+									"p_target_folder": "@item().target_folder"
+								}
+							}
+						}
+					]
+				}
+			}
+		],
+		"concurrency": 1,
+		"annotations": []
+	}
+}

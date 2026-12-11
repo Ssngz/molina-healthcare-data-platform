@@ -1,0 +1,340 @@
+{
+	"name": "pl_child_ingest_ehr_table",
+	"properties": {
+		"activities": [
+			{
+				"name": "lkp_max_watermark",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.01:00:00",
+					"retry": 2,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "SqlServerSource",
+						"sqlReaderQuery": {
+							"value": "@concat('SELECT ISNULL(CONVERT(VARCHAR(27), MAX(', pipeline().parameters.p_watermark_column, '), 121), ''1900-01-01 00:00:00.0000000'') AS current_max FROM ', pipeline().parameters.p_source_schema, '.', pipeline().parameters.p_source_table)",
+							"type": "Expression"
+						},
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "ds_sql_ehr_generic",
+						"type": "DatasetReference",
+						"parameters": {
+							"p_schema_name": {
+								"value": "@pipeline().parameters.p_source_schema",
+								"type": "Expression"
+							},
+							"p_table_name": {
+								"value": "@pipeline().parameters.p_source_table",
+								"type": "Expression"
+							}
+						}
+					}
+				}
+			},
+			{
+				"name": "if_has_new_data",
+				"description": "",
+				"type": "IfCondition",
+				"dependsOn": [
+					{
+						"activity": "lkp_max_watermark",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@greater(activity('lkp_max_watermark').output.firstRow.current_max, pipeline().parameters.p_last_watermark_value)",
+						"type": "Expression"
+					},
+					"ifTrueActivities": [
+						{
+							"name": "copy_ehr_to_adls",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.01:00:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "SqlServerSource",
+									"sqlReaderQuery": {
+										"value": "@concat('SELECT * FROM ', pipeline().parameters.p_source_schema, '.', pipeline().parameters.p_source_table, ' WHERE ', pipeline().parameters.p_watermark_column, ' > ''', pipeline().parameters.p_last_watermark_value, ''' AND ', pipeline().parameters.p_watermark_column, ' <= ''', activity('lkp_max_watermark').output.firstRow.current_max, '''')",
+										"type": "Expression"
+									},
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"sink": {
+									"type": "ParquetSink",
+									"storeSettings": {
+										"type": "AzureBlobFSWriteSettings"
+									},
+									"formatSettings": {
+										"type": "ParquetWriteSettings"
+									}
+								},
+								"enableStaging": false,
+								"translator": {
+									"type": "TabularTranslator",
+									"typeConversion": true,
+									"typeConversionSettings": {
+										"allowDataTruncation": true,
+										"treatBooleanAsNumber": false
+									}
+								}
+							},
+							"inputs": [
+								{
+									"referenceName": "ds_sql_ehr_generic",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_schema_name": {
+											"value": "@pipeline().parameters.p_source_schema",
+											"type": "Expression"
+										},
+										"p_table_name": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "ds_adls_raw_parquet",
+									"type": "DatasetReference",
+									"parameters": {
+										"p_container": {
+											"value": "@pipeline().parameters.p_target_container",
+											"type": "Expression"
+										},
+										"p_folder_path": {
+											"value": "@concat(pipeline().parameters.p_target_folder, '/', formatDateTime(utcnow(), 'yyyy/MM/dd'))",
+											"type": "Expression"
+										},
+										"p_file_name": {
+											"value": "@concat(pipeline().parameters.p_source_table, '_', formatDateTime(utcnow(), 'yyyyMMdd_HHmmss'), '.parquet')",
+											"type": "Expression"
+										}
+									}
+								}
+							]
+						},
+						{
+							"name": "sp_update_watermark",
+							"type": "SqlServerStoredProcedure",
+							"dependsOn": [
+								{
+									"activity": "copy_ehr_to_adls",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"storedProcedureName": "[meta].[usp_update_watermark]",
+								"storedProcedureParameters": {
+									"new_watermark": {
+										"value": "@activity('lkp_max_watermark').output.firstRow.current_max",
+										"type": "String"
+									},
+									"source_table": {
+										"value": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										},
+										"type": "String"
+									}
+								}
+							},
+							"linkedServiceName": {
+								"referenceName": "ls_sql_molina_onprem",
+								"type": "LinkedServiceReference"
+							}
+						},
+						{
+							"name": "sp_log_success",
+							"type": "SqlServerStoredProcedure",
+							"dependsOn": [
+								{
+									"activity": "sp_update_watermark",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"storedProcedureName": "[meta].[usp_log_pipeline_audit]",
+								"storedProcedureParameters": {
+									"pipeline_name": {
+										"value": "@pipeline().Pipeline",
+										"type": "String"
+									},
+									"pipeline_run_id": {
+										"value": {
+											"value": "@pipeline().parameters.p_parent_run_id",
+											"type": "Expression"
+										},
+										"type": "String"
+									},
+									"rows_copied": {
+										"value": "@activity('copy_ehr_to_adls').output.rowsCopied",
+										"type": "Int32"
+									},
+									"source_table": {
+										"value": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										},
+										"type": "String"
+									},
+									"status": {
+										"value": "Succeeded",
+										"type": "String"
+									}
+								}
+							},
+							"linkedServiceName": {
+								"referenceName": "ls_sql_molina_onprem",
+								"type": "LinkedServiceReference"
+							}
+						},
+						{
+							"name": "sp_log_failure",
+							"type": "SqlServerStoredProcedure",
+							"dependsOn": [
+								{
+									"activity": "copy_ehr_to_adls",
+									"dependencyConditions": [
+										"Failed"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"storedProcedureName": "[meta].[usp_log_pipeline_audit]",
+								"storedProcedureParameters": {
+									"error_message": {
+										"value": "@activity('copy_ehr_to_adls').error.message",
+										"type": "String"
+									},
+									"pipeline_name": {
+										"value": "@pipeline().Pipeline",
+										"type": "String"
+									},
+									"pipeline_run_id": {
+										"value": {
+											"value": "@pipeline().parameters.p_parent_run_id",
+											"type": "Expression"
+										},
+										"type": "String"
+									},
+									"rows_copied": {
+										"value": "0",
+										"type": "Int32"
+									},
+									"source_table": {
+										"value": {
+											"value": "@pipeline().parameters.p_source_table",
+											"type": "Expression"
+										},
+										"type": "String"
+									},
+									"status": {
+										"value": "Failed",
+										"type": "String"
+									}
+								}
+							},
+							"linkedServiceName": {
+								"referenceName": "ls_sql_molina_onprem",
+								"type": "LinkedServiceReference"
+							}
+						},
+						{
+							"name": "fail_copy_activity",
+							"type": "Fail",
+							"dependsOn": [
+								{
+									"activity": "sp_log_failure",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"userProperties": [],
+							"typeProperties": {
+								"message": "@activity('copy_ehr_to_adls').error.message",
+								"errorCode": "5001"
+							}
+						}
+					]
+				}
+			}
+		],
+		"parameters": {
+			"p_parent_run_id": {
+				"type": "string"
+			},
+			"p_source_schema": {
+				"type": "string"
+			},
+			"p_source_table": {
+				"type": "string"
+			},
+			"p_watermark_column": {
+				"type": "string"
+			},
+			"p_last_watermark_value": {
+				"type": "string"
+			},
+			"p_target_container": {
+				"type": "string"
+			},
+			"p_target_folder": {
+				"type": "string"
+			}
+		},
+		"annotations": []
+	}
+}
