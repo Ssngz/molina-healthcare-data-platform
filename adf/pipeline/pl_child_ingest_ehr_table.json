@@ -290,6 +290,23 @@
 								"referenceName": "ls_sql_molina_onprem",
 								"type": "LinkedServiceReference"
 							}
+						},
+						{
+							"name": "fail_copy_activity",
+							"type": "Fail",
+							"dependsOn": [
+								{
+									"activity": "sp_log_failure",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"userProperties": [],
+							"typeProperties": {
+								"message": "@activity('copy_ehr_to_adls').error.message",
+								"errorCode": "5001"
+							}
 						}
 					]
 				}
