@@ -1,0 +1,108 @@
+version: 2                                                        # Required dbt YAML schema version
+
+models:                                                           # Documents & tests our 4 Silver Staging views in MOLINA_REFINED_DB.CLINICAL
+  - name: stg_patients                                            # Exact filename (without .sql) of Silver view #1
+    description: "Cleaned & deduplicated patient demographics (1 latest row per patient_id)"
+    columns:
+      - name: patient_id
+        description: "Primary business key for each Molina patient (e.g., PAT-1001)"
+        data_tests:                                               # dbt turns each rule below into an automated SQL check
+          - unique                                                # Fails if any patient_id appears more than once
+          - not_null                                              # Fails if any patient_id is NULL
+      - name: ssn
+        description: "Patient SSN (HIPAA PHI — will be dynamically masked in Gold)"
+        data_tests:
+          - not_null
+      - name: insurance_plan
+        description: "Current Molina insurance plan name"
+        data_tests:
+          - not_null
+
+  - name: stg_encounters                                          # Exact filename of Silver view #2
+    description: "Cleaned & deduplicated hospital encounters (1 latest row per encounter_id)"
+    columns:
+      - name: encounter_id
+        description: "Primary business key for each hospital visit (e.g., ENC-5001)"
+        data_tests:
+          - unique
+          - not_null
+      - name: patient_id
+        description: "Foreign key linking each visit to stg_patients"
+        data_tests:
+          - not_null
+          - relationships:                                        # Referential integrity check (Snowflake does not enforce FKs natively)
+              arguments:
+                to: ref('stg_patients')                           # Target parent dbt model
+                field: patient_id                                 # Matching primary key column in stg_patients
+      - name: admission_type
+        description: "Standardized uppercase visit category"
+        data_tests:
+          - not_null
+          - accepted_values:                                      # Fails if an unexpected/corrupt category sneaks in from EHR
+              arguments:
+                values: ['EMERGENCY', 'INPATIENT', 'OUTPATIENT', 'ELECTIVE', 'URGENT']
+
+  - name: stg_claims                                              # Exact filename of Silver view #3
+    description: "Cleaned & deduplicated insurance billing claims (1 latest row per claim_id)"
+    columns:
+      - name: claim_id
+        description: "Primary business key for each insurance claim (e.g., CLM-9001)"
+        data_tests:
+          - unique
+          - not_null
+      - name: encounter_id
+        description: "Foreign key linking each claim to stg_encounters"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_encounters')
+                field: encounter_id
+      - name: patient_id
+        description: "Foreign key linking each claim to stg_patients"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id
+      - name: claim_status
+        description: "Standardized uppercase adjudication status"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ADJUDICATED', 'PAID', 'PENDING', 'DENIED']
+
+  - name: stg_telemetry_events                                    # Exact filename of Silver view #4
+    description: "Flattened ICU bedside vital readings (1 row per event_id + vital_metric)"
+    data_tests:                                                   # Table-level test using our dbt_utils package!
+      - dbt_utils.unique_combination_of_columns:                  # Guarantees no duplicate readings at the composite key grain
+          arguments:
+            combination_of_columns:
+              - event_id
+              - vital_metric
+    columns:
+      - name: event_id
+        description: "Unique identifier of the parent ICU JSON packet"
+        data_tests:
+          - not_null
+      - name: patient_id
+        description: "Foreign key proving Track 2 ICU vitals match real Track 1 EHR patients"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id
+      - name: vital_metric
+        description: "Standardized vital sign name extracted via LATERAL FLATTEN"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['heart_rate_bpm', 'spo2_pct', 'systolic_bp', 'diastolic_bp']
+      - name: vital_value
+        description: "Numeric measurement for the vital sign"
+        data_tests:
+          - not_null
