@@ -1,0 +1,41 @@
+name: 'dbt_molina'                                # Unique dbt project name (matches folder name)
+version: '1.0.0'                                  # Semantic version of this dbt project
+config-version: 2                                 # Required dbt YAML configuration version
+
+profile: 'dbt_molina'                             # Links this project to the 'dbt_molina' block in C:\Users\sankh\.dbt\profiles.yml
+
+model-paths: ["models"]                           # Folder where dbt reads Silver & Gold SQL models
+analysis-paths: ["analyses"]                      # Folder for ad-hoc SQL queries (compiled only, not built as tables)
+test-paths: ["tests"]                             # Folder for custom singular SQL quality tests (e.g., SpO2 clinical bounds)
+seed-paths: ["seeds"]                             # Folder for static CSV lookup files (if needed later)
+macro-paths: ["macros"]                           # Folder for reusable Jinja SQL functions
+snapshot-paths: ["snapshots"]                     # Folder for SCD Type-2 historical snapshot definitions
+
+clean-targets:                                    # Auto-generated folders wiped cleanly when you run 'dbt clean'
+  - "target"                                      # Compiled SQL, manifest.json & run artifacts
+  - "dbt_packages"                                # Third-party packages installed via 'dbt deps' (e.g., dbt_utils)
+
+# Project-level Hooks: FinOps query tagging + automated run audit trail in Snowflake
+on-run-start:
+  - "ALTER SESSION SET QUERY_TAG = 'dbt_molina_{{ target.name }}'"
+  - "CREATE TABLE IF NOT EXISTS MOLINA_REFINED_DB.CLINICAL.DBT_AUDIT_LOG (INVOCATION_ID VARCHAR, TARGET_NAME VARCHAR, EVENT_TYPE VARCHAR, EXECUTED_BY VARCHAR, LOGGED_AT TIMESTAMP_NTZ)"
+  - "INSERT INTO MOLINA_REFINED_DB.CLINICAL.DBT_AUDIT_LOG VALUES ('{{ invocation_id }}', '{{ target.name }}', 'RUN_START', CURRENT_USER(), CURRENT_TIMESTAMP()::TIMESTAMP_NTZ)"
+
+on-run-end:
+  - "INSERT INTO MOLINA_REFINED_DB.CLINICAL.DBT_AUDIT_LOG VALUES ('{{ invocation_id }}', '{{ target.name }}', 'RUN_END', CURRENT_USER(), CURRENT_TIMESTAMP()::TIMESTAMP_NTZ)"
+
+models:                                           # Default Snowflake materialization & routing rules per Medallion folder
+  dbt_molina:                                     # Applies strictly to models inside our dbt_molina project
+    +query_tag: "dbt_molina_{{ target.name }}"    # Tags every worker thread's Snowflake query for Build #9 FinOps tracking
+    staging:                                      # Folder: models/staging/ (Bronze -> Silver clean views)
+      +database: MOLINA_REFINED_DB                # Targets our Silver database
+      +schema: CLINICAL                           # Targets our Silver CLINICAL schema
+      +materialized: view                         # Builds lightweight Views (zero duplicate storage!)
+    intermediate:                                 # Folder: models/intermediate/ (Silver reusable clinical calculations)
+      +database: MOLINA_REFINED_DB                # Targets our Silver database
+      +schema: CLINICAL                           # Targets our Silver CLINICAL schema
+      +materialized: ephemeral                    # Compiles inline as a CTE (leaves zero clutter tables in Snowflake!)
+    marts:                                        # Folder: models/marts/ (Gold Star Schema for Power BI)
+      +database: MOLINA_ANALYTICS_DB              # Targets our Gold database (where MOLINA_ANALYST_FR has FUTURE GRANTS!)
+      +schema: MARTS                              # Targets our Gold MARTS schema
+      +materialized: table                        # Builds physical Tables for fast Power BI dashboard queries

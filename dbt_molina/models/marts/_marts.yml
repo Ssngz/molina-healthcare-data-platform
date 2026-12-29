@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: dim_patients
+    description: "Gold SCD Type-2 patient dimension with full insurance, PCP, and location history."
+    columns:
+      - name: patient_sk
+        description: "Surrogate primary key unique per patient version (patient_id + valid_from)."
+        data_tests:
+          - unique
+          - not_null
+      - name: patient_id
+        description: "Natural EHR patient business key (can repeat across SCD Type-2 versions)."
+        data_tests:
+          - not_null
+      - name: insurance_plan
+        description: "Molina health plan active during this historical window."
+        data_tests:
+          - not_null
+      - name: is_current_record
+        description: "TRUE for the patient's active record; FALSE for closed historical versions."
+        data_tests:
+          - not_null
+
+  - name: fct_clinical_encounters
+    description: "Gold Incremental MERGE fact table (1 row per hospital encounter with LOS, 30-day readmissions, and rolled-up claims)."
+    columns:
+      - name: encounter_sk
+        description: "Surrogate primary key for each hospital encounter."
+        data_tests:
+          - unique
+          - not_null
+      - name: encounter_id
+        description: "Natural encounter business key and incremental MERGE unique_key."
+        data_tests:
+          - unique
+          - not_null
+      - name: patient_sk
+        description: "Point-in-time foreign key linking each visit to the exact historical version in dim_patients."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patients')
+                field: patient_sk
+      - name: total_billed_amount
+        description: "Sum of all hospital claim charges for this encounter."
+        data_tests:
+          - not_null
+      - name: total_paid_amount
+        description: "Sum of all Molina insurance payouts for this encounter."
+        data_tests:
+          - not_null
+      - name: primary_claim_status
+        description: "Latest adjudication status across claims for this encounter."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ADJUDICATED', 'PAID', 'PENDING', 'DENIED', 'NO_CLAIM']
+
+  - name: fct_icu_telemetry_hourly
+    description: "Gold clustered fact table summarizing hourly ICU bedside vitals unified with dim_patients."
+    columns:
+      - name: telemetry_hourly_sk
+        description: "Surrogate primary key (telemetry_hour + patient_id + hospital_unit + vital_metric)."
+        data_tests:
+          - unique
+          - not_null
+      - name: patient_sk
+        description: "Point-in-time foreign key connecting Track 2 ICU vitals to Track 1 dim_patients."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_patients')
+                field: patient_sk
+      - name: vital_metric
+        description: "Standardized ICU vital sign metric."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['heart_rate_bpm', 'spo2_pct', 'systolic_bp', 'diastolic_bp']
+      - name: reading_count
+        description: "Total bedside monitor readings captured in this hour."
+        data_tests:
+          - not_null
+      - name: avg_vital_value
+        description: "Mean vital sign reading for this patient-hour."
+        data_tests:
+          - not_null

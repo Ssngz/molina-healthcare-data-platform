@@ -1,0 +1,17 @@
+version: 2
+
+snapshots:
+  - name: snap_patients
+    relation: ref('stg_patients')
+    description: "SCD Type-2 history tracking patient insurance plan, PCP, and location changes over time"
+    config:
+      database: MOLINA_REFINED_DB
+      schema: CLINICAL
+      unique_key: patient_id
+      strategy: check
+      check_cols:
+        - insurance_plan
+        - pcp_name
+        - city
+        - state_code
+      hard_deletes: invalidate

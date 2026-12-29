@@ -1,0 +1,22 @@
+version: 2                                        # Required dbt YAML schema version (always 2)
+
+sources:                                          # Start of our Bronze table "Address Book"
+  - name: molina_ehr_bronze                       # Logical group 1: Batch EHR Parquet tables (Track 1)
+    description: "Immutable Bronze EHR tables loaded via ADF & COPY INTO" # Shown inside dbt docs
+    database: MOLINA_RAW_DB                       # Exact Snowflake Bronze database where ADF/COPY INTO landed data
+    schema: EHR                                   # Exact Snowflake Bronze EHR schema
+    tables:                                       # List of our 3 existing EHR Bronze tables
+      - name: raw_patients                        # Points to MOLINA_RAW_DB.EHR.RAW_PATIENTS
+        description: "Raw patient demographics and HIPAA PHI history" # Table note for docs
+      - name: raw_encounters                      # Points to MOLINA_RAW_DB.EHR.RAW_ENCOUNTERS
+        description: "Raw hospital clinical visits and ICD-10 diagnoses" # Table note for docs
+      - name: raw_claims                          # Points to MOLINA_RAW_DB.EHR.RAW_CLAIMS
+        description: "Raw insurance billing and claim adjudication records" # Table note for docs
+
+  - name: molina_telemetry_bronze                 # Logical group 2: Real-Time ICU JSON table (Track 2)
+    description: "Immutable Bronze ICU JSON payloads loaded via Event Grid & Snowpipe" # Shown inside dbt docs
+    database: MOLINA_RAW_DB                       # Exact Snowflake Bronze database where Snowpipe landed JSON
+    schema: TELEMETRY                             # Exact Snowflake Bronze TELEMETRY schema
+    tables:                                       # List of our 1 existing Telemetry Bronze table
+      - name: raw_telemetry_events                # Points to MOLINA_RAW_DB.TELEMETRY.RAW_TELEMETRY_EVENTS
+        description: "Raw nested ICU JSON packets stored in RAW_PAYLOAD (VARIANT)" # Table note for docs
