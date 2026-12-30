@@ -1,5 +1,17 @@
 -- Gold Dimension Table (SCD Type-2): Complete patient demographic & insurance history for Power BI
 -- Target (from dbt_project.yml): MOLINA_ANALYTICS_DB.MARTS.DIM_PATIENTS (PHYSICAL TABLE)
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            "ALTER TABLE {{ this }} MODIFY COLUMN SSN SET TAG MOLINA_ANALYTICS_DB.GOVERNANCE.HIPAA_PHI_CLASS = 'SSN'",
+            "ALTER TABLE {{ this }} MODIFY COLUMN FIRST_NAME SET TAG MOLINA_ANALYTICS_DB.GOVERNANCE.HIPAA_PHI_CLASS = 'NAME'",
+            "ALTER TABLE {{ this }} MODIFY COLUMN LAST_NAME SET TAG MOLINA_ANALYTICS_DB.GOVERNANCE.HIPAA_PHI_CLASS = 'NAME'",
+            "ALTER TABLE {{ this }} MODIFY COLUMN FULL_NAME SET TAG MOLINA_ANALYTICS_DB.GOVERNANCE.HIPAA_PHI_CLASS = 'NAME'",
+            "ALTER TABLE {{ this }} MODIFY COLUMN DATE_OF_BIRTH SET TAG MOLINA_ANALYTICS_DB.GOVERNANCE.HIPAA_PHI_CLASS = 'DOB'"
+        ]
+    )
+}}
 
 WITH patient_history AS (                                        -- Pulls all 6 SCD Type-2 rows (current + historical)
     SELECT
