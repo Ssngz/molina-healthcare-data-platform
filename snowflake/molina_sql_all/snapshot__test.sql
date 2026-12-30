@@ -1,0 +1,413 @@
+-- STEP 1: Create a database
+CREATE DATABASE IF NOT EXISTS HEALTHCARE_DB;
+
+-- STEP 2: Create a schema
+CREATE SCHEMA IF NOT EXISTS HEALTHCARE_DB.HOSPITAL;
+
+-- STEP 3: Select database and schema
+USE DATABASE HEALTHCARE_DB;
+USE SCHEMA HOSPITAL;
+
+-- STEP 4: Create patient table
+CREATE OR REPLACE TABLE PATIENT_RECORDS
+(
+    PATIENT_ID INT,
+    PATIENT_NAME VARCHAR(100),
+    AGE INT,
+    DEPARTMENT VARCHAR(100),
+    WARD VARCHAR(50),
+    PATIENT_STATUS VARCHAR(50),
+    LAST_UPDATED TIMESTAMP_NTZ
+);
+
+
+INSERT INTO PATIENT_RECORDS
+(
+    PATIENT_ID,
+    PATIENT_NAME,
+    AGE,
+    DEPARTMENT,
+    WARD,
+    PATIENT_STATUS,
+    LAST_UPDATED
+)
+VALUES
+(101, 'Rahul', 45, 'Cardiology', 'General', 'Admitted', CURRENT_TIMESTAMP()),
+(102, 'Priya', 32, 'Neurology', 'ICU', 'Critical', CURRENT_TIMESTAMP()),
+(103, 'Amit', 56, 'Orthopedics', 'General', 'Stable', CURRENT_TIMESTAMP()),
+(104, 'Sneha', 28, 'Cardiology', 'General', 'Admitted', CURRENT_TIMESTAMP()),
+(105, 'Rohan', 61, 'Neurology', 'ICU', 'Critical', CURRENT_TIMESTAMP()),
+(106, 'Anjali', 39, 'Oncology', 'General', 'Stable', CURRENT_TIMESTAMP()),
+(107, 'Vikram', 48, 'Cardiology', 'ICU', 'Critical', CURRENT_TIMESTAMP()),
+(108, 'Pooja', 34, 'Orthopedics', 'General', 'Admitted', CURRENT_TIMESTAMP()),
+(109, 'Suman', 52, 'Oncology', 'General', 'Stable', CURRENT_TIMESTAMP()),
+(110, 'Arjun', 43, 'Neurology', 'General', 'Admitted', CURRENT_TIMESTAMP());
+
+-- Check all patient records
+SELECT *
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+ORDER BY PATIENT_ID;
+
+SELECT *
+FROM TASK_DEMO_DB.TASK_DEMO_SCHEMA.MY_FIRST_DBT_MODE_SNGL
+
+-- Verify our healthcare source dataset
+SELECT *
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+ORDER BY PATIENT_ID;
+
+
+SELECT *
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_SNAPSHOT
+ORDER BY PATIENT_ID;
+
+-- Find the snapshot table across accessible databases
+SHOW TABLES LIKE 'PATIENT_SNAPSHOT' IN ACCOUNT;
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM HEALTHCARE_DB.HOSPITAL_HOSPITAL.PATIENT_SNAPSHOT
+ORDER BY PATIENT_ID;
+
+-- View the patient snapshot history
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT
+ORDER BY PATIENT_ID, DBT_VALID_FROM;
+
+
+update HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+set  WARD = 'ICU',
+    PATIENT_STATUS = 'Critical',
+    LAST_UPDATED = CURRENT_TIMESTAMP()
+    WHERE PATIENT_ID = 101;
+
+    UPDATE HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+SET
+    WARD = 'General',
+    PATIENT_STATUS = 'Stable',
+    LAST_UPDATED = CURRENT_TIMESTAMP()
+WHERE PATIENT_ID = 102;
+
+-- Check updated patient records
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    LAST_UPDATED
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID IN (101, 102)
+ORDER BY PATIENT_ID;
+
+
+-- ==========================================
+-- VIEW PATIENT HISTORY
+-- ==========================================
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT
+WHERE PATIENT_ID IN (101, 102)
+ORDER BY PATIENT_ID, DBT_VALID_FROM;
+
+-- ==========================================
+-- COUNT CURRENT AND HISTORICAL RECORDS
+-- ==========================================
+
+SELECT
+    COUNT(*) AS TOTAL_RECORDS,
+    COUNT_IF(DBT_VALID_TO IS NULL) AS CURRENT_RECORDS,
+    COUNT_IF(DBT_VALID_TO IS NOT NULL) AS HISTORICAL_RECORDS
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT;
+
+-- Verify the snapshot history
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT
+WHERE PATIENT_ID IN (101, 102)
+ORDER BY PATIENT_ID, DBT_VALID_FROM;
+
+
+-- ============================================
+-- LESSON 7: UNDERSTAND SNAPSHOT METADATA
+-- ============================================
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+
+    -- Timestamp associated with the source update
+    DBT_UPDATED_AT,
+
+    -- Beginning of this historical version
+    DBT_VALID_FROM,
+
+    -- End of this version (NULL means current)
+    DBT_VALID_TO,
+
+    -- Unique identifier for this snapshot version
+    DBT_SCD_ID
+
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT
+
+WHERE PATIENT_ID = 101
+
+ORDER BY DBT_VALID_FROM;
+
+
+
+-- ============================================
+-- IDENTIFY PATIENTS WHO CHANGED WARDS
+-- ============================================
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+
+    -- Number of different wards recorded
+    COUNT(DISTINCT WARD) AS TOTAL_WARDS
+
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT
+
+GROUP BY
+    PATIENT_ID,
+    PATIENT_NAME
+
+HAVING COUNT(DISTINCT WARD) > 1
+
+ORDER BY PATIENT_ID;
+
+
+
+-- Find the check snapshot table
+SHOW TABLES LIKE 'PATIENT_CHECK_SNAPSHOT' IN ACCOUNT;
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+ORDER BY PATIENT_ID;
+
+
+SHOW TABLES LIKE 'PATIENT_CHECK_SNAPSHOT' IN ACCOUNT;
+
+-- ============================================
+-- UPDATE RAHUL WITHOUT CHANGING LAST_UPDATED
+-- ============================================
+
+UPDATE HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+SET
+    PATIENT_STATUS = 'Stable'
+WHERE PATIENT_ID = 101
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    LAST_UPDATED
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID = 101;
+
+
+-- Timestamp strategy history
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_SNAPSHOT
+WHERE PATIENT_ID = 101
+ORDER BY DBT_VALID_FROM;
+
+
+-- Check strategy history
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 101
+ORDER BY DBT_VALID_FROM;
+
+
+TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+
+-- Check Amit in the source table
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID = 103;
+
+-- Check Amit's historical versions
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 103
+ORDER BY DBT_VALID_FROM;
+-- ==========================================
+-- DELETE AMIT FROM THE SOURCE TABLE
+-- ==========================================
+
+DELETE FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID = 103;
+-- Amit should no longer exist in the source
+SELECT *
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID = 103;
+
+-- ==========================================
+-- VERIFY HARD DELETE HANDLING
+-- ==========================================
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 103
+ORDER BY DBT_VALID_FROM;
+
+
+-- Check whether Amit still exists in the source table
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID = 103;
+
+
+-- Check whether Amit's previous version was closed
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 103
+ORDER BY DBT_VALID_FROM;
+
+-- Verify whether Amit's record was invalidated
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 103;
+
+-- ==========================================
+-- RESTORE AMIT TO THE SOURCE TABLE
+-- ==========================================
+
+INSERT INTO HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+(
+    PATIENT_ID,
+    PATIENT_NAME,
+    AGE,
+    DEPARTMENT,
+    WARD,
+    PATIENT_STATUS,
+    LAST_UPDATED
+)
+VALUES
+(
+    103,
+    'Amit',
+    56,
+    'Orthopedics',
+    'ICU',
+    'Critical',
+    CURRENT_TIMESTAMP()
+);
+-- Check restored patient record
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    LAST_UPDATED
+FROM HEALTHCARE_DB.HOSPITAL.PATIENT_RECORDS
+WHERE PATIENT_ID = 103;
+
+-- ============================================
+-- VIEW AMIT'S COMPLETE SNAPSHOT HISTORY
+-- ============================================
+
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 103
+ORDER BY DBT_VALID_FROM;
+
+-- Find all accessible copies of the check snapshot
+SHOW TABLES LIKE 'PATIENT_CHECK_SNAPSHOT' IN ACCOUNT;
+
+-- Verify Amit's historical versions
+SELECT
+    PATIENT_ID,
+    PATIENT_NAME,
+    WARD,
+    PATIENT_STATUS,
+    DBT_VALID_FROM,
+    DBT_VALID_TO
+FROM TASK_DEMO_DB.HOSPITAL.PATIENT_CHECK_SNAPSHOT
+WHERE PATIENT_ID = 103
+ORDER BY DBT_VALID_FROM;
+
+Initially: Amit was in General ward with Stable status.
+Deletion: Amit disappeared from the source table.
+Invalidation: dbt closed his previous snapshot version.
+Restoration: Amit was inserted back into the source table.
+New version: dbt created a new active record for Amit.
