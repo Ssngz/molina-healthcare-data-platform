@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   dbt_slim_ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     env:
       SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
       SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
