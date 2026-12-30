@@ -1,0 +1,74 @@
+name: dbt Slim CI (Snowflake)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'dbt_molina/**'
+      - '.github/workflows/dbt_slim_ci.yml'
+
+concurrency:
+  group: dbt-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dbt_slim_ci:
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+      CI_SCHEMA: CI_PR_${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Checkout PR Branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dbt-snowflake
+        run: |
+          python -m pip install --upgrade pip
+          pip install dbt-snowflake==1.12.6
+
+      - name: Prepare CI Profiles & RSA Key Pair
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+        run: |
+          mkdir -p /tmp/dbt_ci_profiles
+          cp dbt_molina/ci/profiles.yml /tmp/dbt_ci_profiles/profiles.yml
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > /tmp/rsa_key.p8
+          chmod 600 /tmp/rsa_key.p8
+
+      - name: Generate Production State (manifest.json from main)
+        run: |
+          git worktree add /tmp/prod_repo origin/main
+          cd /tmp/prod_repo/dbt_molina
+          dbt deps --profiles-dir /tmp/dbt_ci_profiles
+          dbt parse --target prod --profiles-dir /tmp/dbt_ci_profiles
+
+      - name: Run dbt Slim CI (state:modified+ --defer)
+        working-directory: dbt_molina
+        run: |
+          dbt deps --profiles-dir /tmp/dbt_ci_profiles
+          dbt build \
+            --target ci \
+            --profiles-dir /tmp/dbt_ci_profiles \
+            --select state:modified+ \
+            --defer \
+            --state /tmp/prod_repo/dbt_molina/target
+
+      - name: Cleanup Temporary Snowflake CI Schemas
+        if: always()
+        working-directory: dbt_molina
+        run: |
+          dbt run-operation drop_ci_schemas \
+            --target ci \
+            --profiles-dir /tmp/dbt_ci_profiles \
+            --args "{\"pr_schema\": \"${CI_SCHEMA}\"}"
+          rm -f /tmp/rsa_key.p8
